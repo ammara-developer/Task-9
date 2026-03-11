@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Image Puzzle Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg-start: #0f0c29;
+    --bg-mid: #302b63;
+    --bg-end: #24243e;
+    --accent: #a78bfa;
+    --accent2: #f472b6;
+    --accent3: #38bdf8;
+    --glass: rgba(255,255,255,0.05);
+    --glass-border: rgba(255,255,255,0.12);
+    --text: #e2e8f0;
+    --text-muted: #94a3b8;
+    --success: #4ade80;
+    --glow: 0 0 30px rgba(167,139,250,0.3);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-mid) 50%, var(--bg-end) 100%);
+    background-attachment: fixed;
+    font-family: 'Rajdhani', sans-serif;
+    color: var(--text);
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 20% 20%, rgba(167,139,250,0.08) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, rgba(244,114,182,0.06) 0%, transparent 50%),
+      radial-gradient(ellipse at 50% 50%, rgba(56,189,248,0.04) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Animated stars */
+  .stars {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+  .star {
+    position: absolute;
+    width: 2px; height: 2px;
+    background: white;
+    border-radius: 50%;
+    opacity: 0;
+    animation: twinkle var(--dur, 4s) var(--delay, 0s) infinite;
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0; transform: scale(1); }
+    50% { opacity: var(--op, 0.6); transform: scale(1.5); }
+  }
+
+  /* Header */
+  header {
+    position: relative;
+    z-index: 10;
+    text-align: center;
+    padding: 2rem 1rem 1rem;
+  }
+  .logo-text {
+    font-family: 'Orbitron', monospace;
+    font-weight: 900;
+    font-size: clamp(1.8rem, 5vw, 3.2rem);
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 50%, var(--accent3) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: 0.08em;
+    text-shadow: none;
+    filter: drop-shadow(0 0 20px rgba(167,139,250,0.5));
+    animation: pulse-glow 3s ease-in-out infinite;
+  }
+  @keyframes pulse-glow {
+    0%, 100% { filter: drop-shadow(0 0 15px rgba(167,139,250,0.4)); }
+    50% { filter: drop-shadow(0 0 30px rgba(244,114,182,0.6)); }
+  }
+  .logo-sub {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    margin-top: 0.3rem;
+  }
+  .header-line {
+    width: 120px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    margin: 0.8rem auto 0;
+    animation: line-glow 2s ease-in-out infinite;
+  }
+  @keyframes line-glow {
+    0%, 100% { opacity: 0.5; width: 100px; }
+    50% { opacity: 1; width: 160px; }
+  }
+
+  /* Main layout */
+  .main-container {
+    position: relative;
+    z-index: 5;
+    max-width: 1300px;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 3rem;
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  @media (max-width: 900px) {
+    .main-container {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* Glass card */
+  .glass-card {
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    padding: 1.5rem;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.08);
+    transition: box-shadow 0.3s ease;
+  }
+  .glass-card:hover {
+    box-shadow: 0 8px 40px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1), var(--glow);
+  }
+
+  /* Sidebar */
+  .sidebar { display: flex; flex-direction: column; gap: 1.2rem; }
+
+  .section-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.8rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+    opacity: 0.4;
+  }
+
+  /* Upload Zone */
+  .upload-zone {
+    border: 2px dashed rgba(167,139,250,0.4);
+    border-radius: 12px;
+    padding: 1.5rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .upload-zone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(167,139,250,0.05), rgba(244,114,182,0.05));
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--accent);
+    box-shadow: 0 0 20px rgba(167,139,250,0.2);
+  }
+  .upload-zone:hover::before, .upload-zone.dragover::before { opacity: 1; }
+  .upload-icon {
+    font-size: 2.5rem;
+    margin-bottom: 0.5rem;
+    display: block;
+    animation: float 3s ease-in-out infinite;
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  .upload-zone p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; }
+  .upload-zone span { color: var(--accent); font-weight: 600; }
+  #fileInput { display: none; }
+
+  /* Reference image */
+  #referenceContainer { display: none; }
+  #referenceImg {
+    width: 100%;
+    border-radius: 10px;
+    border: 1px solid var(--glass-border);
+    display: block;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    transition: transform 0.3s ease;
+  }
+  #referenceImg:hover { transform: scale(1.02); }
+  .ref-label {
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-top: 0.5rem;
+    letter-spacing: 0.1em;
+  }
+
+  /* Size selector */
+  .size-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem;
+  }
+  .size-btn {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    color: var(--text-muted);
+    font-family: 'Orbitron', monospace;
+    font-size: 0.7rem;
+    padding: 0.6rem 0.3rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .size-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .size-btn span { position: relative; z-index: 1; }
+  .size-btn:hover { color: white; border-color: var(--accent); transform: translateY(-2px); }
+  .size-btn:hover::before { opacity: 0.15; }
+  .size-btn.active {
+    background: linear-gradient(135deg, rgba(167,139,250,0.2), rgba(244,114,182,0.15));
+    border-color: var(--accent);
+    color: white;
+    box-shadow: 0 0 15px rgba(167,139,250,0.25);
+  }
+
+  /* Controls */
+  .control-btn {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    border-radius: 10px;
+    border: none;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 0.5rem;
+    text-transform: uppercase;
+  }
+  .control-btn:last-child { margin-bottom: 0; }
+  .btn-start {
+    background: linear-gradient(135deg, #7c3aed, #a855f7);
+    color: white;
+    box-shadow: 0 4px 15px rgba(124,58,237,0.4);
+  }
+  .btn-start:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(124,58,237,0.5); }
+  .btn-restart {
+    background: linear-gradient(135deg, #0369a1, #0ea5e9);
+    color: white;
+    box-shadow: 0 4px 15px rgba(14,165,233,0.3);
+  }
+  .btn-restart:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(14,165,233,0.4); }
+  .btn-new {
+    background: rgba(255,255,255,0.05);
+    color: var(--text-muted);
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .btn-new:hover { background: rgba(255,255,255,0.1); color: var(--text); transform: translateY(-1px); }
+  .control-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none !important;
+  }
+  .control-btn .btn-icon { margin-right: 0.4em; }
+
+  /* Stats */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.7rem;
+  }
+  .stat-item {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px;
+    padding: 0.8rem;
+    text-align: center;
+  }
+  .stat-value {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.4rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), var(--accent3));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .stat-label {
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-top: 0.2rem;
+  }
+
+  /* Game area */
+  .game-area { position: relative; }
+
+  .puzzle-wrapper {
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    backdrop-filter: blur(20px);
+    padding: 2rem;
+    min-height: 500px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.08);
+  }
+
+  .puzzle-wrapper::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      repeating-linear-gradient(0deg, transparent, transparent 40px, rgba(255,255,255,0.01) 40px, rgba(255,255,255,0.01) 41px),
+      repeating-linear-gradient(90deg, transparent, transparent 40px, rgba(255,255,255,0.01) 40px, rgba(255,255,255,0.01) 41px);
+    pointer-events: none;
+    border-radius: 16px;
+  }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center;
+    padding: 3rem 2rem;
+    animation: fadeIn 0.5s ease;
+  }
+  .empty-icon {
+    font-size: 5rem;
+    opacity: 0.3;
+    margin-bottom: 1rem;
+    display: block;
+    animation: float 4s ease-in-out infinite;
+  }
+  .empty-state h3 {
+    font-family: 'Orbitron', monospace;
+    font-size: 1rem;
+    color: var(--text-muted);
+    margin-bottom: 0.5rem;
+  }
+  .empty-state p { font-size: 0.85rem; color: rgba(148,163,184,0.6); }
+
+  /* Puzzle board */
+  #puzzleBoard {
+    display: none;
+    position: relative;
+    width: 100%;
+  }
+
+  .pieces-tray {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    padding: 1rem;
+    min-height: 100px;
+    background: rgba(0,0,0,0.2);
+    border-radius: 12px;
+    border: 1px dashed rgba(255,255,255,0.1);
+    margin-bottom: 1.5rem;
+  }
+  .pieces-tray-label {
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 0.5rem;
+  }
+
+  .drop-grid {
+    display: grid;
+    gap: 3px;
+    margin: 0 auto;
+  }
+
+  .drop-cell {
+    border: 2px dashed rgba(167,139,250,0.25);
+    border-radius: 6px;
+    position: relative;
+    transition: all 0.2s ease;
+    background: rgba(0,0,0,0.15);
+    overflow: hidden;
+  }
+  .drop-cell::before {
+    content: attr(data-index);
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.6rem;
+    color: rgba(255,255,255,0.1);
+    pointer-events: none;
+  }
+  .drop-cell.over {
+    border-color: var(--accent);
+    background: rgba(167,139,250,0.1);
+    box-shadow: inset 0 0 10px rgba(167,139,250,0.2);
+  }
+  .drop-cell.correct {
+    border-color: var(--success);
+    border-style: solid;
+    box-shadow: 0 0 10px rgba(74,222,128,0.3);
+  }
+
+  .puzzle-piece {
+    cursor: grab;
+    border-radius: 5px;
+    border: 2px solid rgba(255,255,255,0.15);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    background-size: cover;
+    background-repeat: no-repeat;
+    user-select: none;
+    position: relative;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .puzzle-piece::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.08) 0%, transparent 60%);
+    pointer-events: none;
+    border-radius: 3px;
+  }
+  .puzzle-piece:hover {
+    border-color: var(--accent);
+    transform: scale(1.05) translateY(-2px);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.4), 0 0 15px rgba(167,139,250,0.3);
+    z-index: 100;
+  }
+  .puzzle-piece:active { cursor: grabbing; transform: scale(1.08); }
+  .puzzle-piece.dragging {
+    opacity: 0.6;
+    border-color: var(--accent2);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+
+  /* Victory overlay */
+  .victory-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(15,12,41,0.85);
+    backdrop-filter: blur(10px);
+    animation: fadeIn 0.5s ease;
+    display: none;
+  }
+  .victory-card {
+    background: linear-gradient(135deg, rgba(48,43,99,0.95), rgba(36,36,62,0.95));
+    border: 1px solid rgba(167,139,250,0.4);
+    border-radius: 24px;
+    padding: 3rem 2.5rem;
+    text-align: center;
+    max-width: 450px;
+    width: 90%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 0 80px rgba(167,139,250,0.2);
+    animation: pop-in 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  }
+  @keyframes pop-in {
+    0% { transform: scale(0.7); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .victory-emoji { font-size: 5rem; display: block; margin-bottom: 1rem; animation: bounce 1s ease infinite; }
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0) rotate(-5deg); }
+    50% { transform: translateY(-15px) rotate(5deg); }
+  }
+  .victory-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.8rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 0.5rem;
+  }
+  .victory-sub { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem; }
+  .victory-stats { display: flex; gap: 1rem; justify-content: center; margin-bottom: 2rem; }
+  .v-stat {
+    background: rgba(255,255,255,0.05);
+    border-radius: 12px;
+    padding: 0.8rem 1.2rem;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .v-stat-val {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.3rem;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .v-stat-label { font-size: 0.7rem; color: var(--text-muted); letter-spacing: 0.1em; }
+  #victoryImg {
+    width: 180px;
+    height: 180px;
+    object-fit: cover;
+    border-radius: 12px;
+    border: 2px solid rgba(167,139,250,0.4);
+    margin: 0 auto 1.5rem;
+    display: block;
+    box-shadow: 0 0 30px rgba(167,139,250,0.3);
+    animation: glow-pulse 2s ease-in-out infinite;
+  }
+  @keyframes glow-pulse {
+    0%, 100% { box-shadow: 0 0 20px rgba(167,139,250,0.3); }
+    50% { box-shadow: 0 0 40px rgba(244,114,182,0.4); }
+  }
+  .btn-victory {
+    background: linear-gradient(135deg, #7c3aed, #a855f7);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    padding: 0.8rem 2rem;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.8rem;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 20px rgba(124,58,237,0.4);
+  }
+  .btn-victory:hover { transform: translateY(-2px); box-shadow: 0 6px 25px rgba(124,58,237,0.5); }
+
+  /* Confetti */
+  .confetti-piece {
+    position: fixed;
+    width: 10px; height: 10px;
+    pointer-events: none;
+    z-index: 999;
+    border-radius: 2px;
+    animation: confetti-fall var(--dur) var(--delay) ease-in forwards;
+  }
+  @keyframes confetti-fall {
+    0% { transform: translateY(-100px) rotate(0deg) translateX(0); opacity: 1; }
+    100% { transform: translateY(100vh) rotate(720deg) translateX(var(--drift)); opacity: 0; }
+  }
+
+  /* Progress bar */
+  .progress-container {
+    margin-top: 1.2rem;
+    background: rgba(0,0,0,0.3);
+    border-radius: 20px;
+    overflow: hidden;
+    height: 8px;
+    border: 1px solid rgba(255,255,255,0.07);
+  }
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 20px;
+    transition: width 0.5s ease;
+    box-shadow: 0 0 10px rgba(167,139,250,0.5);
+    width: 0%;
+  }
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    margin-bottom: 0.4rem;
+    letter-spacing: 0.05em;
+  }
+
+  /* Timer */
+  #timerDisplay {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.5rem;
+    color: var(--accent3);
+    text-shadow: 0 0 15px rgba(56,189,248,0.5);
+  }
+
+  /* Responsive tweaks */
+  @media (max-width: 600px) {
+    .puzzle-wrapper { padding: 1rem; }
+    .size-grid { grid-template-columns: repeat(2, 1fr); }
+    .stats-grid { grid-template-columns: 1fr 1fr; }
+    .victory-card { padding: 2rem 1.5rem; }
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .shimmer {
+    background: linear-gradient(90deg,
+      rgba(255,255,255,0) 0%,
+      rgba(255,255,255,0.05) 50%,
+      rgba(255,255,255,0) 100%);
+    background-size: 200% 100%;
+    animation: shimmer 2.5s infinite;
+  }
+  @keyframes shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Stars background -->
+<div class="stars" id="stars"></div>
+
+<!-- Victory Overlay -->
+<div class="victory-overlay" id="victoryOverlay">
+  <div class="victory-card">
+    <span class="victory-emoji">🎉</span>
+    <h2 class="victory-title">PUZZLE SOLVED!</h2>
+    <p class="victory-sub">Brilliant work! You completed the puzzle.</p>
+    <img id="victoryImg" src="" alt="Completed puzzle"/>
+    <div class="victory-stats">
+      <div class="v-stat">
+        <div class="v-stat-val" id="vTime">0:00</div>
+        <div class="v-stat-label">Time</div>
+      </div>
+      <div class="v-stat">
+        <div class="v-stat-val" id="vMoves">0</div>
+        <div class="v-stat-label">Moves</div>
+      </div>
+    </div>
+    <button class="btn-victory" onclick="closeVictory()">▶ PLAY AGAIN</button>
+  </div>
+</div>
+
+<!-- Header -->
+<header>
+  <div class="logo-text">PUZZLE FORGE</div>
+  <div class="logo-sub">Image Puzzle Game</div>
+  <div class="header-line"></div>
+</header>
+
+<!-- Main -->
+<div class="main-container">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+
+    <!-- Upload -->
+    <div class="glass-card">
+      <div class="section-title">Upload Image</div>
+      <div class="upload-zone" id="uploadZone">
+        <span class="upload-icon">🖼️</span>
+        <p><span>Click to upload</span> or drag & drop<br/>PNG, JPG, GIF accepted</p>
+      </div>
+      <input type="file" id="fileInput" accept="image/*"/>
+    </div>
+
+    <!-- Reference -->
+    <div class="glass-card" id="referenceContainer">
+      <div class="section-title">Reference</div>
+      <img id="referenceImg" src="" alt="Reference"/>
+      <p class="ref-label">Target Image</p>
+    </div>
+
+    <!-- Puzzle Size -->
+    <div class="glass-card">
+      <div class="section-title">Grid Size</div>
+      <div class="size-grid">
+        <button class="size-btn" data-cols="2" data-rows="3" onclick="selectSize(this)"><span>2×3<br/><small>6pcs</small></span></button>
+        <button class="size-btn active" data-cols="3" data-rows="3" onclick="selectSize(this)"><span>3×3<br/><small>9pcs</small></span></button>
+        <button class="size-btn" data-cols="2" data-rows="4" onclick="selectSize(this)"><span>2×4<br/><small>8pcs</small></span></button>
+        <button class="size-btn" data-cols="4" data-rows="4" onclick="selectSize(this)"><span>4×4<br/><small>16pcs</small></span></button>
+        <button class="size-btn" data-cols="4" data-rows="5" onclick="selectSize(this)"><span>4×5<br/><small>20pcs</small></span></button>
+        <button class="size-btn" data-cols="5" data-rows="5" onclick="selectSize(this)"><span>5×5<br/><small>25pcs</small></span></button>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="glass-card">
+      <div class="section-title">Controls</div>
+      <button class="control-btn btn-start" id="startBtn" onclick="startGame()" disabled>
+        <span class="btn-icon">▶</span> START PUZZLE
+      </button>
+      <button class="control-btn btn-restart" id="restartBtn" onclick="restartGame()" disabled>
+        <span class="btn-icon">↺</span> RESTART
+      </button>
+      <button class="control-btn btn-new" onclick="newImage()">
+        <span class="btn-icon">+</span> NEW IMAGE
+      </button>
+    </div>
+
+    <!-- Stats -->
+    <div class="glass-card">
+      <div class="section-title">Stats</div>
+      <div class="stats-grid">
+        <div class="stat-item">
+          <div class="stat-value" id="timerDisplay">0:00</div>
+          <div class="stat-label">Time</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value" id="movesDisplay">0</div>
+          <div class="stat-label">Moves</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value" id="piecesDisplay">—</div>
+          <div class="stat-label">Pieces</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value" id="solvedDisplay">0%</div>
+          <div class="stat-label">Solved</div>
+        </div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- Game Area -->
+  <main class="game-area">
+    <div class="puzzle-wrapper" id="puzzleWrapper">
+
+      <div class="empty-state" id="emptyState">
+        <span class="empty-icon">🧩</span>
+        <h3>No Image Loaded</h3>
+        <p>Upload an image to begin your<br/>puzzle-solving adventure</p>
+      </div>
+
+      <div id="puzzleBoard" style="width:100%">
+        <p class="pieces-tray-label">◈ Available Pieces</p>
+        <div class="pieces-tray" id="piecesTray" 
+          ondragover="trayDragOver(event)"
+          ondrop="trayDrop(event)"></div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.8rem">
+          <p class="pieces-tray-label">◈ Puzzle Board</p>
+          <p class="pieces-tray-label" id="gridLabel"></p>
+        </div>
+        <div class="drop-grid" id="dropGrid"></div>
+
+        <div style="margin-top:1.2rem">
+          <div class="progress-label">
+            <span>Progress</span>
+            <span id="progressText">0 / 0</span>
+          </div>
+          <div class="progress-container">
+            <div class="progress-bar" id="progressBar"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script>
+  // --- Stars ---
+  const starsEl = document.getElementById('stars');
+  for (let i = 0; i < 120; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.style.cssText = `left:${Math.random()*100}%;top:${Math.random()*100}%;--dur:${2+Math.random()*5}s;--delay:${Math.random()*5}s;--op:${0.3+Math.random()*0.7}`;
+    starsEl.appendChild(s);
+  }
+
+  // --- State ---
+  let imageDataURL = null;
+  let cols = 3, rows = 3;
+  let pieces = [];       // [{id, correctIndex}]
+  let cells = [];        // array of correctIndex placed (-1 = empty)
+  let moves = 0;
+  let timerInterval = null;
+  let timerSeconds = 0;
+  let gameActive = false;
+  let draggedPieceId = null;
+  let draggedFromCell = null; // null = tray, else cell index
+
+  // --- Upload ---
+  const uploadZone = document.getElementById('uploadZone');
+  const fileInput = document.getElementById('fileInput');
+
+  uploadZone.addEventListener('click', () => fileInput.click());
+  uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) loadImage(file);
+  });
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) loadImage(fileInput.files[0]);
+  });
+
+  function loadImage(file) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      imageDataURL = e.target.result;
+      document.getElementById('referenceImg').src = imageDataURL;
+      document.getElementById('referenceContainer').style.display = 'block';
+      document.getElementById('startBtn').disabled = false;
+      document.getElementById('restartBtn').disabled = false;
+      uploadZone.innerHTML = `<span class="upload-icon">✅</span><p><span>Image loaded!</span><br/>Click Start to play</p>`;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function newImage() {
+    imageDataURL = null;
+    resetGame();
+    document.getElementById('referenceContainer').style.display = 'none';
+    uploadZone.innerHTML = `<span class="upload-icon">🖼️</span><p><span>Click to upload</span> or drag & drop<br/>PNG, JPG, GIF accepted</p>`;
+    fileInput.value = '';
+    document.getElementById('startBtn').disabled = true;
+    document.getElementById('restartBtn').disabled = true;
+    document.getElementById('piecesDisplay').textContent = '—';
+    document.getElementById('solvedDisplay').textContent = '0%';
+    document.getElementById('emptyState').style.display = '';
+    document.getElementById('puzzleBoard').style.display = 'none';
+  }
+
+  // --- Size Selection ---
+  function selectSize(btn) {
+    document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    cols = parseInt(btn.dataset.cols);
+    rows = parseInt(btn.dataset.rows);
+  }
+
+  // --- Game Logic ---
+  function startGame() {
+    if (!imageDataURL) return;
+    resetGame();
+    generatePuzzle();
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('puzzleBoard').style.display = 'block';
+    document.getElementById('piecesDisplay').textContent = cols * rows;
+    gameActive = true;
+    startTimer();
+  }
+
+  function restartGame() {
+    if (!imageDataURL) return;
+    resetGame();
+    generatePuzzle();
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('puzzleBoard').style.display = 'block';
+    gameActive = true;
+    startTimer();
+  }
+
+  function resetGame() {
+    stopTimer();
+    timerSeconds = 0;
+    moves = 0;
+    gameActive = false;
+    updateTimerDisplay();
+    updateMovesDisplay();
+    pieces = [];
+    cells = [];
+    document.getElementById('piecesTray').innerHTML = '';
+    document.getElementById('dropGrid').innerHTML = '';
+    updateProgress();
+  }
+
+  function generatePuzzle() {
+    const total = cols * rows;
+    const pieceW = Math.floor(480 / cols);
+    const pieceH = Math.floor(480 / rows);
+
+    // Build pieces array
+    pieces = Array.from({ length: total }, (_, i) => ({ id: i, correctIndex: i }));
+    // Shuffle
+    for (let i = pieces.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pieces[i], pieces[j]] = [pieces[j], pieces[i]];
+    }
+
+    cells = Array(total).fill(-1);
+    document.getElementById('gridLabel').textContent = `${cols} × ${rows} grid`;
+
+    // Build drop grid
+    const grid = document.getElementById('dropGrid');
+    grid.style.gridTemplateColumns = `repeat(${cols}, ${pieceW}px)`;
+    grid.innerHTML = '';
+    for (let i = 0; i < total; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'drop-cell';
+      cell.dataset.index = i;
+      cell.style.width = pieceW + 'px';
+      cell.style.height = pieceH + 'px';
+      cell.addEventListener('dragover', cellDragOver);
+      cell.addEventListener('dragleave', cellDragLeave);
+      cell.addEventListener('drop', cellDrop);
+      grid.appendChild(cell);
+    }
+
+    // Build tray pieces
+    const tray = document.getElementById('piecesTray');
+    pieces.forEach(p => {
+      const el = createPieceElement(p.id, pieceW, pieceH);
+      tray.appendChild(el);
+    });
+
+    updateProgress();
+  }
+
+  function createPieceElement(pieceId, pw, ph) {
+    const img = new Image();
+    img.src = imageDataURL;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = pw;
+    canvas.height = ph;
+    const ctx = canvas.getContext('2d');
+
+    img.onload = () => {
+      const srcX = (pieceId % cols) * (img.width / cols);
+      const srcY = Math.floor(pieceId / cols) * (img.height / rows);
+      const srcW = img.width / cols;
+      const srcH = img.height / rows;
+      ctx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, pw, ph);
+      el.style.backgroundImage = `url(${canvas.toDataURL()})`;
+    };
+
+    const el = document.createElement('div');
+    el.className = 'puzzle-piece';
+    el.dataset.id = pieceId;
+    el.style.width = pw + 'px';
+    el.style.height = ph + 'px';
+    el.style.backgroundSize = 'cover';
+    el.style.backgroundRepeat = 'no-repeat';
+    el.draggable = true;
+    el.addEventListener('dragstart', pieceDragStart);
+    el.addEventListener('dragend', pieceDragEnd);
+    return el;
+  }
+
+  // --- Drag & Drop ---
+  function pieceDragStart(e) {
+    draggedPieceId = parseInt(this.dataset.id);
+    // Check if it's from a cell
+    const parentCell = this.parentElement.closest('.drop-cell');
+    draggedFromCell = parentCell ? parseInt(parentCell.dataset.index) : null;
+    this.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', draggedPieceId);
+  }
+
+  function pieceDragEnd(e) {
+    this.classList.remove('dragging');
+  }
+
+  function cellDragOver(e) {
+    e.preventDefault();
+    this.classList.add('over');
+    e.dataTransfer.dropEffect = 'move';
+  }
+
+  function cellDragLeave(e) {
+    this.classList.remove('over');
+  }
+
+  function cellDrop(e) {
+    e.preventDefault();
+    this.classList.remove('over');
+    if (draggedPieceId === null) return;
+
+    const targetCellIndex = parseInt(this.dataset.index);
+    const existingPiece = this.querySelector('.puzzle-piece');
+
+    if (existingPiece && draggedFromCell !== null) {
+      // Swap pieces between cells
+      const srcCell = document.querySelector(`.drop-cell[data-index="${draggedFromCell}"]`);
+      if (srcCell) {
+        srcCell.appendChild(existingPiece);
+        cells[draggedFromCell] = parseInt(existingPiece.dataset.id);
+        checkCellCorrect(draggedFromCell);
+      }
+    } else if (existingPiece) {
+      // Move existing piece from cell back to tray
+      document.getElementById('piecesTray').appendChild(existingPiece);
+      cells[targetCellIndex] = -1;
+    }
+
+    // Place dragged piece in target cell
+    const draggedEl = document.querySelector(`.puzzle-piece[data-id="${draggedPieceId}"]`);
+    if (draggedEl) {
+      this.appendChild(draggedEl);
+      cells[targetCellIndex] = draggedPieceId;
+      checkCellCorrect(targetCellIndex);
+    }
+
+    moves++;
+    updateMovesDisplay();
+    updateProgress();
+    checkVictory();
+    draggedPieceId = null;
+    draggedFromCell = null;
+  }
+
+  function trayDragOver(e) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+  }
+
+  function trayDrop(e) {
+    e.preventDefault();
+    if (draggedPieceId === null) return;
+    if (draggedFromCell !== null) {
+      cells[draggedFromCell] = -1;
+      const srcCell = document.querySelector(`.drop-cell[data-index="${draggedFromCell}"]`);
+      if (srcCell) srcCell.classList.remove('correct');
+    }
+    const draggedEl = document.querySelector(`.puzzle-piece[data-id="${draggedPieceId}"]`);
+    if (draggedEl) document.getElementById('piecesTray').appendChild(draggedEl);
+    moves++;
+    updateMovesDisplay();
+    updateProgress();
+    draggedPieceId = null;
+    draggedFromCell = null;
+  }
+
+  function checkCellCorrect(cellIndex) {
+    const cell = document.querySelector(`.drop-cell[data-index="${cellIndex}"]`);
+    if (!cell) return;
+    const piece = cell.querySelector('.puzzle-piece');
+    if (piece && parseInt(piece.dataset.id) === cellIndex) {
+      cell.classList.add('correct');
+    } else {
+      cell.classList.remove('correct');
+    }
+  }
+
+  // --- Victory ---
+  function checkVictory() {
+    const total = cols * rows;
+    let correct = 0;
+    for (let i = 0; i < total; i++) {
+      if (cells[i] === i) correct++;
+    }
+    if (correct === total) {
+      setTimeout(showVictory, 400);
+    }
+  }
+
+  function showVictory() {
+    stopTimer();
+    gameActive = false;
+    document.getElementById('vTime').textContent = formatTime(timerSeconds);
+    document.getElementById('vMoves').textContent = moves;
+    document.getElementById('victoryImg').src = imageDataURL;
+    document.getElementById('victoryOverlay').style.display = 'flex';
+    launchConfetti();
+  }
+
+  function closeVictory() {
+    document.getElementById('victoryOverlay').style.display = 'none';
+    restartGame();
+  }
+
+  // --- Confetti ---
+  function launchConfetti() {
+    const colors = ['#a78bfa','#f472b6','#38bdf8','#4ade80','#fbbf24','#f87171'];
+    for (let i = 0; i < 80; i++) {
+      const c = document.createElement('div');
+      c.className = 'confetti-piece';
+      c.style.cssText = `
+        left:${Math.random()*100}vw;
+        top:-20px;
+        background:${colors[Math.floor(Math.random()*colors.length)]};
+        --dur:${1.5+Math.random()*2}s;
+        --delay:${Math.random()*1.5}s;
+        --drift:${(Math.random()-0.5)*300}px;
+        transform:rotate(${Math.random()*360}deg);
+      `;
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 4000);
+    }
+  }
+
+  // --- Timer ---
+  function startTimer() {
+    timerSeconds = 0;
+    updateTimerDisplay();
+    timerInterval = setInterval(() => {
+      timerSeconds++;
+      updateTimerDisplay();
+    }, 1000);
+  }
+
+  function stopTimer() {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+
+  function formatTime(s) {
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    return `${m}:${sec.toString().padStart(2,'0')}`;
+  }
+
+  function updateTimerDisplay() {
+    document.getElementById('timerDisplay').textContent = formatTime(timerSeconds);
+  }
+
+  function updateMovesDisplay() {
+    document.getElementById('movesDisplay').textContent = moves;
+  }
+
+  function updateProgress() {
+    const total = cols * rows;
+    if (!total) return;
+    let correct = 0;
+    for (let i = 0; i < total; i++) {
+      if (cells[i] === i) correct++;
+    }
+    const pct = Math.round((correct / total) * 100);
+    document.getElementById('progressBar').style.width = pct + '%';
+    document.getElementById('progressText').textContent = `${correct} / ${total}`;
+    document.getElementById('solvedDisplay').textContent = pct + '%';
+  }
+</script>
+</body>
+</html>
